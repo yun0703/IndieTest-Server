@@ -1,0 +1,17 @@
+{
+  "name": "indietest-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env.local server/dev.mjs",
+    "test": "node --test naver-oauth.test.mjs",
+    "test:cloud": "node --env-file-if-exists=.env.local scripts/test-cloud-anonymous.mjs"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "2.119.1"
+  }
+}
