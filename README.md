@@ -1,44 +1,53 @@
-# IndieTest 서버
+# IndieTest Server
 
-IndieTest의 과제 제출용 서버입니다. Vercel Functions의 Node.js API와 Supabase PostgreSQL, Auth, Storage를 포함하는 구조입니다. 이 제출본은 기존 운영 저장소 커밋 `f8fce9c`에서 분리했습니다.
+IndieTest는 인디게임의 출시 전 플레이테스트를 돕는 웹 서비스입니다. 이 저장소에는 로그인 연동을 담당하는 Node.js API와 게임 등록, 참여, 피드백을 처리하는 Supabase 데이터베이스 코드가 있습니다.
 
-- [클라이언트 저장소](https://github.com/yun0703/IndieTest-Client)
-- [운영 데모](https://playtest-match.vercel.app/#home)
+[운영 데모](https://playtest-match.vercel.app/#home) · [클라이언트 저장소](https://github.com/yun0703/IndieTest-Client)
+
+## 서버에서 처리하는 기능
+
+| 영역 | 역할 |
+| --- | --- |
+| 계정과 로그인 | Supabase Auth로 회원 인증을 처리합니다. Node.js API는 소셜 로그인 제공자의 상태를 전달하고 네이버 로그인 연동을 담당합니다. |
+| 게임과 모집 | 게임 소개, 테스트 목표, 설문, 모집 유형, 정원과 마감일을 저장합니다. 신청·승인·취소 상태를 관리합니다. |
+| 익명 플레이테스트 | 개발자가 허용한 게임에서 게스트의 플레이 참여와 피드백을 처리합니다. |
+| 결과와 첨부파일 | 설문 응답, 버그 제보, 빌드 버전, 처리 상태를 저장합니다. 스크린샷·영상 등 첨부파일은 Supabase Storage로 관리합니다. |
+| 공지와 운영 | 공지사항, 게임 신고, 신고 처리 기록, 사이트 문의를 관리합니다. |
+
+## 기술 스택과 구조
 
 | 경로 | 역할 |
 | --- | --- |
-| `api/auth/providers.js` | Google·네이버 로그인 사용 가능 여부 |
-| `api/auth/naver/`, `server/naver-oauth.js` | 네이버 로그인 중계와 프로필 변환 |
-| `supabase/migrations/` | 스키마, 서버 함수, 접근 정책, 저장소 정책 |
-| `supabase/*-tests.sql` | 서버 권한과 기능을 확인하는 SQL 테스트 |
+| [api/auth/](api/auth/) | Node.js로 작성한 인증 API. Vercel Functions로 실행합니다. |
+| [server/](server/) | 로그인 연동에 사용하는 서버 코드와 로컬 실행 진입점 |
+| [supabase/migrations/](supabase/migrations/) | PostgreSQL의 테이블, 서버 함수, 데이터 접근 정책을 구성하는 SQL |
+| [supabase/](supabase/) | 데이터베이스 기능과 권한을 검증하는 SQL 테스트 |
+| [scripts/](scripts/) | 연결된 테스트 환경을 확인하는 스크립트 |
 
-게임 등록·신청·승인, 마감과 정원, 설문과 버그 제보, 익명 참여, 공지와 사이트 문의 데이터는 Supabase의 서버 함수와 접근 정책으로 처리합니다. Node.js API는 소셜 로그인과 관련된 요청을 맡습니다.
+클라이언트는 로그인 제공자 정보를 Node.js API에서 가져옵니다. 인증과 세션은 Supabase Auth에서 처리하고, 게임과 피드백은 PostgreSQL 서버 함수로 조회하거나 저장합니다.
 
 ## 로컬 실행
 
-Node.js 22 이상에서 실행합니다.
+Node.js 22 이상을 사용합니다. 서버 폴더에서 실행합니다.
 
 ```sh
 npm ci
-npm test
 npm run dev
 ```
 
-API는 `http://127.0.0.1:8787`에서 열립니다. `GET /api/auth/providers`로 상태를 확인할 수 있습니다. 인증 환경 변수가 없는 상태에서는 소셜 제공자가 비활성화됩니다. 로컬 클라이언트는 이 서버로 자동 연결합니다.
+서버는 `http://127.0.0.1:8787`에서 실행됩니다. 클라이언트 개발 서버가 인증 API 요청을 이 주소로 전달합니다.
 
-## Supabase 연결
+### 데이터베이스 연결
 
-1. 새 Supabase 프로젝트를 만듭니다. SQL 편집기에서 `supabase/migrations/`의 파일을 이름순으로 적용합니다.
-2. 서버와 클라이언트의 `.env.example`을 각각 `.env.local`로 복사합니다. 같은 프로젝트의 URL과 공개 publishable key를 입력합니다.
-3. Supabase Auth에서 사이트 주소와 허용 리디렉션 주소를 설정합니다. 이메일 확인·복구는 Auth의 메일 발송 설정을 사용합니다.
-4. 필요하면 격리된 테스트 프로젝트에서 요구 사항별 SQL 테스트를 실행합니다. `npm run test:cloud`로 공개 조회와 비공개 데이터 권한을 확인할 수 있습니다.
+1. 별도 Supabase 개발 프로젝트를 생성하고 [마이그레이션 SQL](supabase/migrations/)을 파일명 순서대로 적용합니다.
+2. 서버와 클라이언트 양쪽의 `.env.example`을 각각 `.env.local`로 복사합니다. 두 프로젝트에 같은 개발용 Supabase의 URL과 공개 publishable key를 설정합니다.
+3. 이메일 확인이나 소셜 로그인을 테스트할 경우 개발용 주소와 제공자를 각 서비스에서 설정합니다. 인증 비밀 값은 서버 측 환경 변수로 관리합니다.
+4. 서버와 클라이언트를 각각 실행합니다. 화면 탐색에는 클라이언트의 예시 데이터 모드도 사용할 수 있습니다.
 
-운영 회원·게임 데이터와 실제 환경 파일은 제출본에 포함하지 않았습니다. 기존 데이터베이스에 마이그레이션을 적용할 때는 이미 적용한 버전을 먼저 확인합니다.
+## 테스트
 
-## 소셜 로그인 배포
+```sh
+npm test
+```
 
-Vercel에 이 저장소를 가져오면 `api/` 아래의 함수가 API 경로가 됩니다. 서버 환경 변수에는 Supabase 공개 연결 값과 서버의 HTTPS 주소(`AUTH_SITE_URL`)를 설정합니다.
-
-Google은 Supabase Auth의 Google 제공자로 연결합니다. 네이버를 사용할 경우 서버에 `NAVER_CLIENT_ID`와 `NAVER_CLIENT_SECRET`을 설정합니다. 네이버 앱의 콜백은 서버의 `/api/auth/naver/callback`이며, Supabase Custom OAuth 제공자 `naver`에는 같은 서버의 `/api/auth/naver/authorize`, `/token`, `/userinfo` 경로를 설정합니다. PKCE를 사용하고 이메일 없는 계정을 허용합니다. 연결을 설정한 뒤 `NAVER_AUTH_ENABLED=true`를 적용합니다. 비밀 값은 서버 환경에만 보관합니다.
-
-제출본은 운영 사이트와 별도로 실행할 수 있게 구성했습니다. 새 도메인에서 전체 인증 흐름을 사용하려면 OAuth 제공자의 도메인·콜백 설정이 필요합니다.
+Node.js 테스트는 로그인 연동 로직을 확인합니다. 연결 테스트는 개발용 Supabase 환경을 설정한 뒤 `npm run test:cloud`로 실행하고, 데이터베이스 기능별 테스트는 [SQL 테스트](supabase/)를 사용합니다.
